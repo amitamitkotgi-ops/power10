@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Gas Monitoring Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060d18;
+      --bg2: #0a1628;
+      --panel: #0d1f38;
+      --panel2: #0f2444;
+      --border: #1a3a60;
+      --accent: #00d4ff;
+      --accent2: #0099cc;
+      --safe: #00e676;
+      --warning: #ffab00;
+      --danger: #ff1744;
+      --text: #cce8ff;
+      --text2: #6a9fc0;
+      --mono: 'Share Tech Mono', monospace;
+      --ui: 'Exo 2', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--ui);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .dashboard {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--accent), #0055aa);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 20px rgba(0,212,255,0.3);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    h1 span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--text2);
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      margin-top: 2px;
+    }
+
+    /* BADGE */
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      padding: 5px 14px;
+      border-radius: 4px;
+      border: 1px solid;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .badge.online  { color: var(--safe);    border-color: var(--safe);    background: rgba(0,230,118,0.08);  box-shadow: 0 0 10px rgba(0,230,118,0.2); }
+    .badge.offline { color: var(--text2);   border-color: var(--border);  background: transparent; }
+
+    /* SYSTEM STATUS CARD */
+    .status-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .status-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .status-card p {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--text2);
+      margin-bottom: 4px;
+    }
+
+    #systemStatus {
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      font-family: var(--mono);
+      line-height: 1;
+    }
+
+    #systemStatus.safe    { color: var(--safe);    text-shadow: 0 0 20px rgba(0,230,118,0.5); }
+    #systemStatus.warning { color: var(--warning); text-shadow: 0 0 20px rgba(255,171,0,0.5); }
+    #systemStatus.danger  { color: var(--danger);  text-shadow: 0 0 20px rgba(255,23,68,0.5); animation: blink 0.7s step-end infinite; }
+
+    @keyframes blink { 0%,100% { opacity:1 } 50% { opacity:0.3 } }
+
+    #lastUpdate {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text2);
+    }
+
+    /* SENSOR GRID */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 20px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+
+    .card.safe-card::after    { background: var(--safe); }
+    .card.warning-card::after { background: var(--warning); }
+    .card.danger-card::after  { background: var(--danger); }
+
+    .card p {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--text2);
+      margin-bottom: 10px;
+    }
+
+    .card h3 {
+      font-size: 2.4rem;
+      font-family: var(--mono);
+      font-weight: 400;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .card h3 .unit {
+      font-size: 1rem;
+      color: var(--text2);
+      margin-left: 4px;
+    }
+
+    .card small {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      letter-spacing: 0.05em;
+      padding: 3px 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    small.safe    { color: var(--safe);    background: rgba(0,230,118,0.1); }
+    small.warning { color: var(--warning); background: rgba(255,171,0,0.1); }
+    small.danger  { color: var(--danger);  background: rgba(255,23,68,0.1); }
+
+    /* SENSOR BAR */
+    .sensor-bar {
+      margin-top: 14px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .sensor-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease, background 0.3s;
+    }
+
+    /* ALERT BOX */
+    .alert {
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      border: 1px solid;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn { from { opacity:0; transform:translateY(-10px) } to { opacity:1; transform:none } }
+
+    .alert.hidden { display: none; }
+
+    .alert-icon { font-size: 1.6rem; flex-shrink: 0; }
+
+    .alert-body strong {
+      display: block;
+      font-size: 0.9rem;
+      letter-spacing: 0.1em;
+      margin-bottom: 3px;
+    }
+
+    .alert.DANGER  { background: rgba(255,23,68,0.08);   border-color: var(--danger);  color: var(--danger); }
+    .alert.WARNING { background: rgba(255,171,0,0.08);  border-color: var(--warning); color: var(--warning); }
+
+    /* HISTORY */
+    .history {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .history h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--text2);
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #alertHistory {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #alertHistory p, #alertHistory span {
+      font-size: 0.8rem;
+      color: var(--text2);
+      font-family: var(--mono);
+    }
+
+    .alert-item {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--text2);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 0.78rem;
+      transition: border-color 0.2s;
+    }
+
+    .alert-item strong {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .alert-item small {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--text2);
+      background: none;
+      padding: 0;
+    }
+
+    .alert-item.danger-item  { border-left-color: var(--danger);  }
+    .alert-item.danger-item strong  { color: var(--danger); }
+    .alert-item.warning-item { border-left-color: var(--warning); }
+    .alert-item.warning-item strong { color: var(--warning); }
+
+    /* FOOTER */
+    .footer {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 0.68rem;
+      color: var(--border);
+      letter-spacing: 0.12em;
+      font-family: var(--mono);
+    }
+  </style>
+</head>
+<body>
+<main class="dashboard">
+
+  <header>
+    <div class="header-left">
+      <div class="logo-icon">⚗️</div>
+      <h1>
+        Smart Gas Monitoring
+        <span>Environment Safety Dashboard · ESP32</span>
+      </h1>
+    </div>
+    <div id="deviceStatus" class="badge offline">WAITING</div>
+  </header>
+
+  <!-- System Status -->
+  <section class="status-card">
+    <div>
+      <p>System Status</p>
+      <h2 id="systemStatus">WAITING FOR ESP32</h2>
+    </div>
+    <span id="lastUpdate">Last update: --</span>
+  </section>
+
+  <!-- Sensor Cards -->
+  <section class="grid">
+    <div class="card" id="tempCard">
+      <p>🌡 Temperature</p>
+      <h3><span id="temperature">--</span><span class="unit">°C</span></h3>
+      <small id="temperatureStatus">Waiting</small>
+      <div class="sensor-bar"><div class="sensor-bar-fill" id="tempBar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card" id="humCard">
+      <p>💧 Humidity</p>
+      <h3><span id="humidity">--</span><span class="unit">%</span></h3>
+      <small id="humidityStatus">Waiting</small>
+      <div class="sensor-bar"><div class="sensor-bar-fill" id="humBar" style="width:0%"></div></div>
+    </div>
+
+    <div class="card" id="gasCard">
+      <p>☁️ Gas Level</p>
+      <h3><span id="gasLevel">--</span><span class="unit">PPM</span></h3>
+      <small id="gasStatus">Waiting</small>
+      <div class="sensor-bar"><div class="sensor-bar-fill" id="gasBar" style="width:0%"></div></div>
+    </div>
+  </section>
+
+  <!-- Alert Box -->
+  <section id="alertBox" class="alert hidden">
+    <div class="alert-icon" id="alertIcon">⚠️</div>
+    <div class="alert-body">
+      <strong id="alertTitle">Alert</strong>
+      <span id="alertMessage">--</span>
+    </div>
+  </section>
+
+  <!-- Alert History -->
+  <section class="history">
+    <h2>📋 Alert History (Last 10)</h2>
+    <div id="alertHistory"><span>No alerts yet.</span></div>
+  </section>
+
+  <div class="footer">DEVICE · esp32_001 &nbsp;|&nbsp; FIREBASE REALTIME DB &nbsp;|&nbsp; AUTO-REFRESH</div>
+
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {
+  getDatabase, ref, onValue, push, set, query, limitToLast
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+// ── Firebase Config ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyAIPwjphkmGyvANHYdUotXobBja2Su2Iyk",
+  authDomain: "smart-gas-66c1e.firebaseapp.com",
+  databaseURL: "https://smart-gas-66c1e-default-rtdb.firebaseio.com",
+  projectId: "smart-gas-66c1e",
+  storageBucket: "smart-gas-66c1e.firebasestorage.app",
+  messagingSenderId: "544804926458",
+  appId: "1:544804926458:web:cb27ff281cec4ec50caa43",
+  measurementId: "G-FB33WNFJE5"
+};
+
+const DEVICE_ID     = "esp32_001";
+const OFFLINE_TIME  = 15000;
+const ALERT_COOLDOWN = 15000;
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+// ── DOM References ───────────────────────────────────────────────
+const el = (id) => document.getElementById(id);
+const temperatureEl       = el("temperature");
+const humidityEl          = el("humidity");
+const gasLevelEl          = el("gasLevel");
+const temperatureStatusEl = el("temperatureStatus");
+const humidityStatusEl    = el("humidityStatus");
+const gasStatusEl         = el("gasStatus");
+const systemStatusEl      = el("systemStatus");
+const deviceStatusEl      = el("deviceStatus");
+const lastUpdateEl        = el("lastUpdate");
+const alertBoxEl          = el("alertBox");
+const alertTitleEl        = el("alertTitle");
+const alertMessageEl      = el("alertMessage");
+const alertIconEl         = el("alertIcon");
+const alertHistoryEl      = el("alertHistory");
+const tempBarEl           = el("tempBar");
+const humBarEl            = el("humBar");
+const gasBarEl            = el("gasBar");
+const tempCard            = el("tempCard");
+const humCard             = el("humCard");
+const gasCard             = el("gasCard");
+
+let lastHeartbeat = 0;
+let offlineLogged = false;
+const lastAlertTime = {};
+
+function now() { return Date.now(); }
+
+function formatTime(ts) {
+  if (!ts) return "--";
+  return new Date(ts).toLocaleString();
+}
+
+function setStatus(el, level) {
+  el.classList.remove("safe","warning","danger");
+  el.classList.add(level.toLowerCase());
+}
+
+function setCard(card, level) {
+  card.classList.remove("safe-card","warning-card","danger-card");
+  if (level !== "SAFE") card.classList.add(level.toLowerCase() + "-card");
+}
+
+function setBar(barEl, pct, level) {
+  barEl.style.width = Math.min(pct, 100) + "%";
+  const colors = { SAFE:"#00e676", WARNING:"#ffab00", DANGER:"#ff1744" };
+  barEl.style.background = colors[level] || "#1a3a60";
+}
+
+function checkTemperature(v) {
+  if (v > 60) return { level:"DANGER",   text:"Danger! Too Hot" };
+  if (v > 45) return { level:"WARNING",  text:"High Temperature" };
+  return             { level:"SAFE",     text:"Normal" };
+}
+
+function checkHumidity(v) {
+  if (v < 20 || v > 90) return { level:"WARNING", text:"Out of Range" };
+  return                        { level:"SAFE",    text:"Normal" };
+}
+
+function checkGas(v) {
+  if (v > 700) return { level:"DANGER",  text:"GAS DANGER!" };
+  if (v > 400) return { level:"WARNING", text:"Gas Warning" };
+  return              { level:"SAFE",    text:"Normal" };
+}
+
+function overallStatus(t, h, g) {
+  if (t.level==="DANGER" || g.level==="DANGER") return "DANGER";
+  if (t.level==="WARNING"||h.level==="WARNING"||g.level==="WARNING") return "WARNING";
+  return "SAFE";
+}
+
+function showVisualAlert(level, message) {
+  if (level === "SAFE") { alertBoxEl.classList.add("hidden"); return; }
+  alertBoxEl.classList.remove("hidden","DANGER","WARNING");
+  alertBoxEl.classList.add(level);
+  alertIconEl.textContent = level === "DANGER" ? "🚨" : "⚠️";
+  alertTitleEl.textContent = level === "DANGER" ? "⚠ DANGER ALERT" : "⚠ WARNING";
+  alertMessageEl.textContent = message;
+}
+
+async function writeAlert(type, level, message, value, unit) {
+  const t = now();
+  if (lastAlertTime[type] && t - lastAlertTime[type] < ALERT_COOLDOWN) return;
+  lastAlertTime[type] = t;
+  await set(push(ref(db, "/alertHistory")), {
+    deviceId: DEVICE_ID, type, level, message, value, unit,
+    timestamp: t, acknowledged: false
+  });
+}
+
+function handleAlerts(data) {
+  if (data.temperature > 60)       writeAlert("TEMPERATURE_DANGER","DANGER","Temperature above 60°C",data.temperature,"°C");
+  else if (data.temperature > 45)  writeAlert("TEMPERATURE_WARNING","WARNING","Temperature above 45°C",data.temperature,"°C");
+  if (data.humidity<20||data.humidity>90) writeAlert("HUMIDITY_WARNING","WARNING","Humidity outside safe range",data.humidity,"%");
+  if (data.gasLevel > 700)         writeAlert("GAS_DANGER","DANGER","Gas level above 700 PPM",data.gasLevel,"PPM");
+  else if (data.gasLevel > 400)    writeAlert("GAS_WARNING","WARNING","Gas level above 400 PPM",data.gasLevel,"PPM");
+}
+
+function updateDashboard(data) {
+  const temp = Number(data.temperature || 0);
+  const hum  = Number(data.humidity    || 0);
+  const gas  = Number(data.gasLevel    || 0);
+  const ts   = Number(data.timestamp   || now());
+
+  const tS = checkTemperature(temp);
+  const hS = checkHumidity(hum);
+  const gS = checkGas(gas);
+  const sys = overallStatus(tS, hS, gS);
+
+  temperatureEl.textContent = temp.toFixed(1);
+  humidityEl.textContent    = hum.toFixed(0);
+  gasLevelEl.textContent    = gas.toFixed(0);
+
+  temperatureStatusEl.textContent = tS.text;
+  humidityStatusEl.textContent    = hS.text;
+  gasStatusEl.textContent         = gS.text;
+
+  setStatus(temperatureStatusEl, tS.level);
+  setStatus(humidityStatusEl,    hS.level);
+  setStatus(gasStatusEl,         gS.level);
+
+  setCard(tempCard, tS.level);
+  setCard(humCard,  hS.level);
+  setCard(gasCard,  gS.level);
+
+  // Progress bars
+  setBar(tempBarEl, (temp / 80)  * 100, tS.level);
+  setBar(humBarEl,  hum,               hS.level);
+  setBar(gasBarEl,  (gas / 1000) * 100, gS.level);
+
+  systemStatusEl.textContent = sys;
+  setStatus(systemStatusEl, sys);
+
+  lastUpdateEl.textContent = `Last update: ${formatTime(ts)}`;
+
+  if      (sys==="DANGER")  showVisualAlert("DANGER",  "Danger threshold crossed. Take immediate action!");
+  else if (sys==="WARNING") showVisualAlert("WARNING", "One or more readings are outside the safe range.");
+  else                      showVisualAlert("SAFE", "");
+
+  handleAlerts({ temperature:temp, humidity:hum, gasLevel:gas });
+}
+
+function checkOffline() {
+  const offline = !lastHeartbeat || now()-lastHeartbeat > OFFLINE_TIME;
+  if (offline) {
+    deviceStatusEl.textContent = "OFFLINE";
+    deviceStatusEl.className   = "badge offline";
+    if (!offlineLogged) {
+      offlineLogged = true;
+      writeAlert("DEVICE_OFFLINE","DANGER","Device went offline",null,null);
+    }
+  } else {
+    deviceStatusEl.textContent = "ONLINE";
+    deviceStatusEl.className   = "badge online";
+    offlineLogged = false;
+  }
+}
+
+// ── Firebase Listeners ───────────────────────────────────────────
+onValue(ref(db, `/sensorData/${DEVICE_ID}`), (snap) => {
+  const data = snap.val();
+  if (!data) { systemStatusEl.textContent = "NO SENSOR DATA"; return; }
+  updateDashboard(data);
+});
+
+onValue(ref(db, `/devices/${DEVICE_ID}/status/lastHeartbeat`), (snap) => {
+  lastHeartbeat = Number(snap.val() || 0);
+  checkOffline();
+});
+
+onValue(query(ref(db, "/alertHistory"), limitToLast(10)), (snap) => {
+  const alerts = [];
+  snap.forEach((child) => alerts.push(child.val()));
+  alerts.sort((a,b) => b.timestamp - a.timestamp);
+
+  if (!alerts.length) {
+    alertHistoryEl.innerHTML = "<span>No alerts yet.</span>";
+    return;
+  }
+
+  alertHistoryEl.innerHTML = alerts.map((a) => {
+    const cls = a.level==="DANGER" ? "danger-item" : a.level==="WARNING" ? "warning-item" : "";
+    return `
+      <div class="alert-item ${cls}">
+        <strong>${a.level}: ${a.message}</strong>
+        <small>${formatTime(a.timestamp)}${a.value!=null ? " · Value: "+a.value+(a.unit||"") : ""}</small>
+      </div>`;
+  }).join("");
+});
+
+setInterval(checkOffline, 1000);
+</script>
+</body>
+</html>
